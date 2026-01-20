@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TASHA | FINAL ARCHIVE v7.3 (UPDATED)</title>
+    
+    <!-- Libraries -->
+    <script src="https://unpkg.com/three@0.128.0/build/three.min.js"></script>
+    <script src="https://unpkg.com/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+    <script src="https://unpkg.com/three@0.128.0/examples/js/loaders/OBJLoader.js"></script>
+    <script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://unpkg.com/gsap@3.12.2/dist/gsap.min.js"></script>
+    <script src="https://unpkg.com/gsap@3.12.2/dist/ScrollTrigger.min.js"></script>
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&family=Noto+Sans+SC:wght@400;500;700;900&family=Press+Start+2P&family=Space+Grotesk:wght@300;400;500&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            /* 基础颜色 */
+            --bg: #EAEAEA; 
+            --txt: #1a1a1a;
+            
+            /* 重点色 */
+            --c-blue: #90C6E9;    
+            --c-yellow: #EFE689;  
+            --c-pink: #F3C4D3;    
+            --c-neon: #CCFF00; /* 高亮色，用于鼠标 */
+            
+            /* 字体 */
+            --font-head: 'Inter', 'Noto Sans SC', sans-serif;
+            --font-pixel: 'Press Start 2P', cursive;
+            --font-mono: 'Space Grotesk', 'Noto Sans SC', monospace;
+        }
+
+        /* === 基础设置 === */
+        * { box-sizing: border-box; margin: 0; padding: 0; outline: none; cursor: none !important; /* 强制隐藏默认光标 */ }
+        body { 
+            background-color: var(--bg); color: var(--txt); font-family: var(--font-head); 
+            overflow-x: hidden; 
+        }
+        
+        h1, h2, .toc-main, .hero-title { font-weight: 900; letter-spacing: -1px; }
+
+        /* === Scroll Reveal Animation Classes === */
+        .reveal-text { opacity: 0; transform: translateY(50px); }
+        .reveal-img { opacity: 0; transform: scale(0.9); filter: blur(10px); }
+
+        /* === CURSOR === */
+        #cursor-main { 
+            position: fixed; width: 14px; height: 14px; background: var(--c-neon); 
+            pointer-events: none; z-index: 9999; transform: translate(-50%, -50%); 
+            border-radius: 50%; mix-blend-mode: exclusion;
+            box-shadow: 0 0 10px rgba(204, 255, 0, 0.5);
+            transition: width 0.2s, height 0.2s, background 0.2s;
+        }
+        #cursor-follower { 
+            position: fixed; width: 40px; height: 40px; 
+            border: 1px solid rgba(0,0,0,0.5); 
+            pointer-events: none; z-index: 9998; 
+            transform: translate(-50%, -50%); 
+            border-radius: 50%; 
+            transition: transform 0.15s ease-out, width 0.3s, height 0.3s, border-color 0.3s, background 0.3s;
+            display: flex; justify-content: center; align-items: center;
+        }
+        #cursor-text {
+            font-family: var(--font-mono); font-size: 10px; font-weight: bold; 
+            opacity: 0; transition: opacity 0.3s; color: black;
+        }
+
+        /* Cursor States */
+        body.hovered #cursor-main { width: 6px; height: 6px; background: transparent; }
+        body.hovered #cursor-follower { width: 80px; height: 80px; background: var(--c-neon); border-color: transparent; mix-blend-mode: normal; }
+        body.hovered #cursor-text { opacity: 1; }
+        body.clicking #cursor-follower { transform: translate(-50%, -50%) scale(0.9); }
+
+        /* === NAV === */
+        nav { 
+            position: fixed; top: 0; left: 0; width: 100%; height: 70px;
+            display: flex; justify-content: space-between; align-items: center; padding: 0 40px; 
+            z-index: 100; mix-blend-mode: normal;
+        }
+        .logo { font-weight: 900; font-size: 1rem; letter-spacing: -0.5px; cursor: pointer;}
+        .admin-btn { 
+            border: 1px solid var(--txt); background: transparent; padding: 8px 16px; 
+            font-size: 0.7rem; font-family: var(--font-mono); font-weight: bold; 
+            transition: 0.3s; cursor: pointer;
+        }
+        .admin-btn.active { background: var(--txt); color: var(--bg); }
+
+        /* === HERO SECTION (UPDATED) === */
+        .hero-section {
+            height: 100vh; width: 100%; position: relative; overflow: hidden;
+            display: flex; justify-content: center; align-items: center;
+            border-bottom: 1px solid #ccc;
+        }
+        .hero-title {
+            font-size: clamp(4rem, 13vw, 11rem); 
+            z-index: 10; pointer-events: none; color: #fff; mix-blend-mode: difference;
+            text-align: center; line-height: 0.85; letter-spacing: -5px;
+            opacity: 0; /* JS handles fade in */
+        }
+
+        #scatter-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+        
+        /* Scatter Item Styles - Updated to match File 2 ("Sticker Style") */
+        .scatter-item {
+            position: absolute; 
+            width: 180px; height: 180px; /* Fixed size */
+            background: white; 
+            border: 2px solid black; /* Thicker border */
+            box-shadow: 10px 10px 0 rgba(0,0,0,0.15); /* Hard shadow */
+            pointer-events: auto;
+            display: flex; align-items: center; justify-content: center; overflow: hidden;
+            cursor: grab; will-change: transform;
+            transition: transform 0.2s ease-out, box-shadow 0.2s ease;
+            user-select: none;
+        }
+        /* Hover State - Scale up */
+        .scatter-item:hover {
+            z-index: 100 !important;
+            transform: scale(1.1) !important; /* Scale overrides random rotation temporarily */
+            box-shadow: 15px 15px 0 rgba(0,0,0,0.2);
+        }
+        .scatter-item:active { cursor: grabbing; transform: scale(1.05) !important; }
+        
+        .scatter-item img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; } 
+
+        /* === ABOUT SECTION === */
+        .about-section {
+            min-height: 100vh; padding: 120px 40px 60px 40px; position: relative; z-index: 2;
+            display: flex; flex-direction: column; align-items: center; text-align: center;
+            background: var(--bg);
+        }
+        .about-header {
+            font-family: var(--font-head); font-size: clamp(3rem, 6vw, 5rem);
+            font-weight: 500; margin-bottom: 50px; letter-spacing: -2px; color: var(--txt);
+        }
+        .about-block-top {
+            max-width: 1000px; font-size: clamp(1.5rem, 2.5vw, 2.2rem); line-height: 1.4;
+            font-weight: 500; margin-bottom: 50px; color: #333;
+        }
+        
+        .hl-blue { color: var(--c-blue); font-weight: 700; } 
+        .hl-yellow { color: var(--c-yellow); font-weight: 700; }
+        .hl-pink { color: var(--c-pink); font-weight: 700; }
+        .hl-italic { font-style: italic; font-family: 'Times New Roman', serif; font-weight: normal; }
+
+        .about-visual {
+            display: flex; gap: 60px; align-items: center; justify-content: center; margin-bottom: 60px;
+            position: relative; width: 100%;
+        }
+        .pixel-asterisk { font-family: var(--font-pixel); font-size: 6rem; line-height: 0.5; color: var(--txt); }
+        
+        .profile-wrapper {
+            position: relative; width: 400px; height: 300px;
+            border: 2px solid black; background: #ddd;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer; overflow: hidden;
+        }
+        .profile-img { 
+            width: 100%; height: 100%; object-fit: cover; display: block;
+            filter: grayscale(100%); transition: 0.5s; 
+        }
+        .profile-wrapper:hover .profile-img { filter: grayscale(0%); transform: scale(1.05); }
+        
+        .about-block-bottom {
+            max-width: 800px; font-size: 1rem; line-height: 1.6; text-transform: uppercase;
+            text-align: center; font-family: var(--font-head); color: #555; letter-spacing: 0.5px;
+        }
+        .neon-dot { width: 10px; height: 10px; background: var(--c-neon); border-radius: 50%; display: inline-block; margin-left: 5px;}
+
+        /* Editable Styles */
+        [contenteditable="true"] { 
+            border-bottom: 1px dashed #999; background: rgba(0,0,0, 0.02); cursor: text; min-width: 20px;
+        }
+
+        /* Editor Toolbar */
+        #editor-toolbar {
+            position: fixed; display: none; z-index: 10000;
+            background: #fff; border: 1px solid #000; padding: 5px 10px;
+            border-radius: 30px; box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            align-items: center; gap: 10px; pointer-events: auto;
+        }
+        #editor-toolbar input[type="color"] { border: none; width: 25px; height: 25px; cursor: pointer; background: none; padding: 0; }
+        #editor-toolbar span { font-family: var(--font-mono); font-size: 10px; font-weight: bold; }
+
+        /* === CONTENTS === */
+        .contents-section { padding: 100px 40px; border-top: 1px solid #ccc; position: relative; z-index: 2; }
+        .toc-list { display: flex; flex-direction: column; max-width: 1200px; margin: 0 auto; gap: 40px; }
+        .toc-item { border-bottom: 2px solid black; padding-bottom: 20px; cursor: pointer; position: relative; transition: padding 0.4s cubic-bezier(0.2, 1, 0.3, 1); }
+        .toc-item:hover { padding-left: 30px; border-color: var(--c-blue); }
+        .toc-num { font-family: var(--font-pixel); color: #888; margin-bottom: 10px; display: block; font-size: 0.8rem; }
+        .toc-main { font-weight: 900; font-size: clamp(2.5rem, 6vw, 5rem); text-transform: uppercase; line-height: 0.9; }
+        .toc-arrow { position: absolute; right: 0; bottom: 20px; font-size: 3rem; opacity: 0; transform: translateX(-20px); transition: 0.3s; }
+        .toc-item:hover .toc-arrow { opacity: 1; transform: translateX(0); }
+
+        /* === CONTACT SECTION === */
+        .contact-section { 
+            padding: 100px 40px; border-top: 1px solid #ccc; position: relative; z-index: 2;
+            background: #111; color: #fff;
+        }
+        .contact-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; max-width: 1200px; margin: 0 auto; }
+        @media(max-width: 768px) { .contact-grid { grid-template-columns: 1fr; } }
+        
+        .contact-col h2 { font-family: var(--font-pixel); color: var(--c-yellow); margin-bottom: 30px; font-size: 1.5rem; }
+        .contact-list { list-style: none; font-family: var(--font-mono); font-size: 1.2rem; }
+        .contact-list li { margin-bottom: 15px; border-bottom: 1px solid #333; padding-bottom: 15px; display: flex; justify-content: space-between; align-items: center;}
+        .contact-link { color: #fff; text-decoration: none; transition: 0.3s; cursor: pointer; }
+        .contact-link:hover { color: var(--c-blue); padding-left: 10px; }
+        
+        .services-tags span {
+            display: inline-block; padding: 5px 10px; border: 1px solid #444; margin: 0 5px 5px 0;
+            border-radius: 4px; font-size: 0.9rem; font-family: var(--font-mono); color: #aaa;
+        }
+        .edit-hint { font-size: 0.6rem; color: #555; margin-bottom: 20px; font-family: var(--font-mono); display: none; }
+        body.is-admin .edit-hint { display: block; }
+
+        /* === GALLERY VIEW === */
+        .gallery-view {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #F4F4F4; z-index: 200; transform: translateX(100%);
+            transition: transform 0.6s cubic-bezier(0.8, 0, 0.1, 1);
+            display: flex; flex-direction: column;
+        }
+        .gallery-view.active { transform: translateX(0); }
+        .gv-header { padding: 30px 40px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #ddd; background: #fff; }
+        .gv-title { font-weight: 800; font-size: 1.5rem; text-transform: uppercase; }
+        .mag-btn { font-family: var(--font-mono); border: 1px solid black; padding: 8px 20px; border-radius: 30px; transition: 0.3s; background: transparent; cursor: pointer; }
+        .mag-btn:hover { background: black; color: white; }
+        .gv-scroll-area { flex: 1; overflow-y: auto; padding: 40px; padding-bottom: 100px; }
+        
+        .gv-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px 15px; max-width: 1600px; margin: 0 auto; }
+        @media(max-width: 900px) { .gv-grid { grid-template-columns: 1fr; } }
+
+        .project-card { 
+            display: flex; flex-direction: column; gap: 10px;
+            opacity: 0; transform: translateY(50px); cursor: pointer;
+        }
+        .project-media {
+            aspect-ratio: 4/3; background: #ddd; position: relative; overflow: hidden;
+            border: 1px solid #000;
+        }
+        .project-media img, .project-media video { 
+            width: 100%; height: 100%; object-fit: cover; transition: all 0.6s cubic-bezier(0.2, 1, 0.3, 1); 
+            filter: grayscale(100%); 
+        }
+        .project-card:hover .project-media img, .project-card:hover .project-media video { 
+            transform: scale(1.05); filter: grayscale(0%);
+        }
+        .del-badge {
+            position: absolute; top: 10px; right: 10px; 
+            background: #ff3333; color: white; font-family: var(--font-mono);
+            font-size: 10px; padding: 5px 10px; border-radius: 20px;
+            z-index: 10; cursor: pointer; display: none; border: 1px solid white;
+        }
+        body.is-admin .del-badge { display: block; }
+
+        /* === DETAIL VIEW === */
+        #detail-layer {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #fff; z-index: 300;
+            transform: translateY(100%); transition: transform 0.8s cubic-bezier(0.7, 0, 0.3, 1);
+            display: flex; flex-direction: column; overflow: hidden;
+        }
+        #detail-layer.active { transform: translateY(0); }
+        .detail-header {
+            position: absolute; top: 0; left: 0; width: 100%; height: 70px;
+            padding: 0 40px; display: flex; justify-content: space-between; align-items: center; 
+            z-index: 50; background: transparent; pointer-events: none;
+        }
+        .detail-header > * { pointer-events: auto; }
+        .detail-body { flex: 1; overflow-y: auto; position: relative; scroll-behavior: smooth; }
+
+        .visual-container {
+            position: sticky; top: 0; width: 100%; height: 80vh;
+            display: flex; align-items: center; justify-content: center;
+            overflow: hidden; z-index: 1; background: #f9f9f9;
+        }
+        
+        .card-deck-stage {
+            width: 100%; height: 100%; position: relative;
+            perspective: 1000px;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .card-item {
+            position: absolute; 
+            transform-origin: center center;
+            user-select: none; will-change: transform;
+            cursor: grab;
+            display: flex; justify-content: center; align-items: center;
+        }
+        .card-item:active { cursor: grabbing; }
+        .card-item img { 
+            display: block; width: auto; height: auto; 
+            max-width: 60vw; max-height: 70vh;
+            object-fit: contain; pointer-events: none; 
+            box-shadow: 0 20px 50px rgba(0,0,0,0.15);
+        }
+        
+        .three-canvas { width: 100%; height: 100%; display: block; background: #eee; position: relative; }
+        .loader-text {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            font-family: var(--font-mono); color: #999; z-index: 0; pointer-events: none;
+        }
+
+        .info-stage {
+            position: relative; z-index: 2; background: white; min-height: 80vh;
+            padding: 80px 40px 120px 40px; margin-top: -10vh; 
+            box-shadow: 0 -20px 40px rgba(0,0,0,0.05);
+        }
+        .info-inner { max-width: 900px; margin: 0 auto; }
+        
+        .detail-block { margin-bottom: 40px; position: relative; }
+        .db-text { font-size: 1.1rem; line-height: 1.7; color: #333; white-space: pre-wrap; }
+        .db-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(45%, 1fr)); gap: 15px; }
+        .db-grid img { width: 100%; height: auto; border-radius: 4px; display: block; cursor: pointer; }
+        .block-del {
+            position: absolute; top: -25px; right: 0; 
+            font-size: 10px; color: red; cursor: pointer;
+            display: none; font-family: var(--font-mono); border: 1px solid red; padding: 2px 5px; border-radius: 5px;
+        }
+        body.is-admin .block-del { display: block; }
+        body.is-admin .db-grid { border: 1px dashed #ccc; padding: 10px; }
+
+        .dt-edit-controls {
+            margin-top: 60px; padding-top: 30px; border-top: 2px dashed #eee;
+            display: none; justify-content: center; gap: 20px;
+        }
+        body.is-admin .dt-edit-controls { display: flex; }
+        
+        #admin-bar {
+            position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+            background: rgba(0,0,0,0.8); backdrop-filter: blur(10px);
+            padding: 10px 20px; border-radius: 40px; color: white;
+            display: none; gap: 15px; z-index: 500;
+        }
+        .ab-btn { background: transparent; border: 1px solid #555; color: #ccc; padding: 8px 16px; border-radius: 20px; font-size: 0.7rem; cursor: pointer; transition: 0.3s; }
+        .ab-btn:hover { background: white; color: black; }
+        .ab-reset { border-color: #ff4444; color: #ff4444; }
+
+        /* Lightbox */
+        #lightbox {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.95); z-index: 5000;
+            display: none; align-items: center; justify-content: center;
+            opacity: 0; transition: opacity 0.3s;
+        }
+        #lightbox.active { display: flex; opacity: 1; }
+        #lightbox img { max-width: 90%; max-height: 90%; object-fit: contain; }
+        .lb-close { position: absolute; top: 30px; right: 40px; color: white; cursor: pointer; border: 1px solid white; padding: 5px 15px; border-radius: 20px; }
+
+        /* Modal */
+        #upload-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); backdrop-filter: blur(5px); z-index: 2000; display: none; justify-content: center; align-items: center; }
+        #upload-modal.active { display: flex; }
+        .modal-box { background: white; padding: 40px; width: 500px; box-shadow: 0 20px 50px rgba(0,0,0,0.2); pointer-events: auto; }
+        .form-row { margin-bottom: 15px; }
+        .form-row label { display: block; font-family: var(--font-mono); font-size: 0.7rem; margin-bottom: 5px; color: #888; }
+        .form-row input, textarea { width: 100%; padding: 10px; border: 1px solid #ccc; font-family: inherit; }
+
+    </style>
+</head>
+<body>
+
+    <!-- Editor Toolbar -->
+    <div id="editor-toolbar">
+        <span>COLOR:</span>
+        <input type="color" id="editor-color-picker">
+    </div>
+
+    <!-- 1. Cursor Enhancement -->
+    <div id="cursor-main"></div>
+    <div id="cursor-follower">
+        <span id="cursor-text">VIEW</span>
+    </div>
+    
+    <div id="lightbox">
+        <div class="lb-close mag-target" onclick="closeLightbox()">CLOSE [X]</div>
+        <img id="lb-img" src="">
+    </div>
+
+    <nav>
+        <div class="logo mag-target">TASHA.ARCHIVE</div>
+        <button class="admin-btn mag-target" onclick="toggleAdmin()">EDITOR</button>
+    </nav>
+
+    <!-- HERO -->
+    <section class="hero-section">
+        <div id="scatter-container"></div>
+        <div class="hero-title">PORT<br>FOLIO</div>
+    </section>
+
+    <!-- ABOUT -->
+    <section class="about-section">
+        <h1 class="about-header reveal-text">[.ABOUT ME ]</h1>
+        <div class="about-block-top editable reveal-text" id="about-intro">
+            HI! I'M TASHA SHELEG, A <span class="hl-blue">GRAPHIC AND WEB DESIGNER</span> WHO BRINGS IDEAS TO LIFE THROUGH <span class="hl-yellow">ILLUSTRATION</span>, <span class="hl-yellow">COLOR</span>, AND <span class="hl-yellow">TYPOGRAPHY</span>. I CREATE BOLD, EXPRESSIVE VISUALS — FROM HAND-DRAWN POSTERS TO CLEAN DIGITAL INTERFACES — ALWAYS AIMING TO MAKE DESIGN <span class="hl-italic">FEEL ALIVE</span>.
+        </div>
+        <div class="about-visual reveal-img" id="about-vis">
+            <div class="pixel-asterisk" style="transform: rotate(-15deg);">*</div>
+            <div class="profile-wrapper mag-target" onclick="triggerProfileUpload()">
+                <img src="https://via.placeholder.com/400x300?text=UPLOAD+ME" class="profile-img" id="my-profile-pic">
+            </div>
+            <div class="pixel-asterisk" style="transform:rotate(45deg);">*</div>
+        </div>
+        <input type="file" id="profile-upload-input" hidden accept="image/*">
+        
+        <div class="about-block-bottom editable reveal-text" id="about-desc">
+            I'M PASSIONATE ABOUT TRANSFORMING ABSTRACT CONCEPTS INTO TANGIBLE VISUAL EXPERIENCES THAT CONNECT EMOTIONALLY AND TELL A STORY. WHETHER IT'S A BRAND IDENTITY, AN ALBUM COVER, OR AN EVENT CAMPAIGN, I FOCUS ON CRAFTING WORK THAT BALANCES <span class="hl-pink">IMAGINATION</span>, <span class="hl-pink">STRUCTURE</span>, AND <span class="hl-pink">RHYTHM</span>.<span class="neon-dot"></span>
+        </div>
+    </section>
+
+    <!-- CONTENTS -->
+    <section class="contents-section">
+        <div class="toc-list">
+            <div class="toc-item mag-target reveal-text" onclick="openGallery('graphic')">
+                <span class="toc-num">01.</span><span class="toc-main">Graphic Works</span><span class="toc-arrow">→</span>
+            </div>
+            <div class="toc-item mag-target reveal-text" onclick="openGallery('motion')">
+                <span class="toc-num">02.</span><span class="toc-main">Motion Arts</span><span class="toc-arrow">→</span>
+            </div>
+            <div class="toc-item mag-target reveal-text" onclick="openGallery('3d')">
+                <span class="toc-num">03.</span><span class="toc-main">3D Experiments</span><span class="toc-arrow">→</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- CONTACT -->
+    <section class="contact-section" id="contact">
+        <div class="edit-hint">[ADMIN MODE: SELECT TEXT TO CHANGE COLOR / CLICK LINKS TO EDIT URL]</div>
+        <div class="contact-grid">
+            <div class="contact-col">
+                <h2 class="reveal-text">[.CONTACT & INFO]</h2>
+                <ul class="contact-list reveal-text">
+                    <li>
+                        <span>EMAIL</span> 
+                        <a href="mailto:hello@tasha.design" class="contact-link editable mag-target" id="ct-email" data-link="mailto:hello@tasha.design">hello@tasha.design</a>
+                    </li>
+                    <li>
+                        <span>INSTAGRAM</span> 
+                        <a href="#" class="contact-link editable mag-target" id="ct-ig" data-link="https://instagram.com">@tasha.visuals</a>
+                    </li>
+                    <li>
+                        <span>BEHANCE</span> 
+                        <a href="#" class="contact-link editable mag-target" id="ct-be" data-link="https://behance.net">behance.net/tasha</a>
+                    </li>
+                    <li>
+                        <span>LINKEDIN</span> 
+                        <a href="#" class="contact-link editable mag-target" id="ct-in" data-link="https://linkedin.com">linkedin.com/in/tasha</a>
+                    </li>
+                </ul>
+                <div style="margin-top: 40px; font-family: var(--font-mono); color:#888;" class="editable reveal-text" id="ct-status">
+                    AVAILABLE FOR FREELANCE &<br>COLLABORATIONS FROM JAN 2026.
+                </div>
+            </div>
+            <div class="contact-col">
+                <h2 class="reveal-text">[.EXPERTISE]</h2>
+                <div class="services-tags editable reveal-text" id="ct-services">
+                    <span>BRAND IDENTITY</span> <span>ART DIRECTION</span> <span>WEB DESIGN (UI/UX)</span>
+                    <span>3D VISUALIZATION</span> <span>MOTION GRAPHICS</span>
+                </div>
+                <h2 style="margin-top:40px;" class="reveal-text">[.TOOLS]</h2>
+                <div class="services-tags editable reveal-text" id="ct-tools">
+                    <span>ADOBE SUITE</span> <span>BLENDER</span> <span>THREE.JS</span> <span>FIGMA</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- GALLERY -->
+    <div class="gallery-view" id="gallery-layer">
+        <div class="gv-header">
+            <div class="gv-title" id="gv-title">GRAPHIC</div>
+            <button class="mag-btn mag-target" onclick="closeGallery()">CLOSE [X]</button>
+        </div>
+        <div class="gv-scroll-area">
+            <div class="gv-grid" id="gv-grid"></div>
+        </div>
+        <div id="admin-bar">
+            <button class="ab-btn mag-target" onclick="openUploadModal()">+ ADD PROJECT</button>
+            <button class="ab-btn ab-reset mag-target" onclick="resetDB()">RESET ALL</button>
+        </div>
+    </div>
+
+    <!-- DETAIL -->
+    <div id="detail-layer">
+        <div class="detail-header">
+            <div class="detail-title" id="dt-title">TITLE</div>
+            <button class="mag-btn mag-target" onclick="closeDetail()">CLOSE [X]</button>
+        </div>
+        
+        <div class="detail-body" id="dt-body">
+            <div class="visual-container" id="visual-stage"></div>
+
+            <div class="info-stage">
+                <div class="info-inner">
+                    <div style="font-family:var(--font-mono); color:#999; margin-bottom:10px;">DESCRIPTION</div>
+                    <div class="info-desc editable" id="dt-desc"></div>
+                    
+                    <div id="dt-blocks-container"></div>
+
+                    <div class="dt-edit-controls">
+                        <input type="file" id="dt-add-block-files" hidden accept="image/*" multiple>
+                        <button class="ab-btn" style="color:#000; border-color:#000;" onclick="addTextBlock()">+ ADD TEXT BLOCK</button>
+                        <button class="ab-btn" style="color:#000; border-color:#000;" onclick="document.getElementById('dt-add-block-files').click()">+ ADD IMAGE BLOCK</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- UPLOAD MODAL -->
+    <div id="upload-modal">
+        <div class="modal-box">
+            <div style="font-family:var(--font-pixel); margin-bottom:20px;">UPLOAD NEW WORK</div>
+            <div class="form-row"><label>TITLE</label><input type="text" id="inp-title"></div>
+            <div class="form-row"><label>DESCRIPTION</label><textarea id="inp-desc" rows="3"></textarea></div>
+            <div id="dynamic-inputs"></div>
+            <div style="margin-top:20px; display:flex; justify-content:flex-end; gap:10px;">
+                <button class="mag-btn" onclick="closeModal()">CANCEL</button>
+                <button class="mag-btn" style="background:black; color:white;" onclick="submitUpload()">PUBLISH</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ========================
+        // 1. ANIMATIONS
+        // ========================
+        gsap.registerPlugin(ScrollTrigger);
+
+        function initScrollAnimations() {
+            gsap.to('.hero-title', { opacity: 1, scale: 1, duration: 1.5, ease: "power2.out", delay: 0.2 });
+
+            gsap.utils.toArray('.reveal-text').forEach(elem => {
+                gsap.fromTo(elem, 
+                    { y: 80, opacity: 0 },
+                    {
+                        scrollTrigger: {
+                            trigger: elem,
+                            start: "top 85%", 
+                            toggleActions: "play none none reverse"
+                        },
+                        y: 0,
+                        opacity: 1,
+                        duration: 1,
+                        ease: "power3.out"
+                    }
+                );
+            });
+
+            gsap.utils.toArray('.reveal-img').forEach(elem => {
+                gsap.fromTo(elem,
+                    { scale: 0.9, opacity: 0, filter: "blur(10px)" },
+                    {
+                        scrollTrigger: {
+                            trigger: elem,
+                            start: "top 80%",
+                            scrub: 1, 
+                            end: "top 30%"
+                        },
+                        scale: 1,
+                        opacity: 1,
+                        filter: "blur(0px)",
+                        duration: 1
+                    }
+                );
+            });
+        }
+        window.onload = initScrollAnimations;
+
+        // REMOVED SNOW EFFECT HERE
+
+        // ========================
+        // 2. CURSOR & INTERACTION
+        // ========================
+        const cursorMain = document.getElementById('cursor-main');
+        const cursorFollower = document.getElementById('cursor-follower');
+        const cursorText = document.getElementById('cursor-text');
+        
+        let mouseX = 0, mouseY = 0;
+        document.addEventListener('mousemove', (e) => {
+            mouseX = e.clientX; mouseY = e.clientY;
+            gsap.to(cursorMain, { x: mouseX, y: mouseY, duration: 0 });
+            gsap.to(cursorFollower, { x: mouseX, y: mouseY, duration: 0.15 });
+            
+            const pv = document.querySelector('.profile-img');
+            if(pv) {
+                const cx = window.innerWidth/2; const cy = window.innerHeight/2;
+                gsap.to(pv, { x: (mouseX-cx)*0.03, y: (mouseY-cy)*0.03, duration: 0.5 });
+            }
+        });
+
+        document.addEventListener('mousedown', () => document.body.classList.add('clicking'));
+        document.addEventListener('mouseup', () => document.body.classList.remove('clicking'));
+
+        document.addEventListener('mouseover', (e) => {
+            const t = e.target;
+            const isLink = t.tagName === 'A' || t.tagName === 'BUTTON' || t.classList.contains('mag-target');
+            const isDrag = t.closest('.scatter-item');
+            const isOpen = t.closest('.project-card');
+
+            if(isLink) {
+                document.body.classList.add('hovered');
+                cursorText.innerText = "LINK";
+            } else if(isDrag) {
+                document.body.classList.add('hovered');
+                cursorText.innerText = "DRAG";
+            } else if(isOpen) {
+                document.body.classList.add('hovered');
+                cursorText.innerText = "OPEN";
+            } else {
+                document.body.classList.remove('hovered');
+                cursorText.innerText = "VIEW";
+            }
+        });
+
+        let isAdmin = false;
+        const toolbar = document.getElementById('editor-toolbar');
+        const colorPicker = document.getElementById('editor-color-picker');
+
+        document.addEventListener('mouseup', () => {
+            if (!isAdmin) return;
+            const selection = window.getSelection();
+            if (selection.toString().length > 0 && selection.anchorNode.parentElement.isContentEditable) {
+                const range = selection.getRangeAt(0);
+                const rect = range.getBoundingClientRect();
+                toolbar.style.display = 'flex';
+                toolbar.style.top = (rect.top - 50) + 'px';
+                toolbar.style.left = (rect.left) + 'px';
+            } else {
+                toolbar.style.display = 'none';
+            }
+        });
+        colorPicker.addEventListener('input', (e) => { document.execCommand('foreColor', false, e.target.value); });
+
+        // ========================
+        // 3. DB INIT
+        // ========================
+        const DB_NAME = 'TASHA_ARCHIVE_V7_FIXED_2'; 
+        let db;
+        let currentCat = '';
+        let currentProjectId = null;
+        let visualRaf = null;
+
+        const request = indexedDB.open(DB_NAME, 1);
+        request.onupgradeneeded = (e) => {
+            db = e.target.result;
+            if(!db.objectStoreNames.contains('projects')) db.createObjectStore('projects', { keyPath: 'id' });
+            if(!db.objectStoreNames.contains('settings')) db.createObjectStore('settings', { keyPath: 'id' });
+        };
+        request.onsuccess = (e) => {
+            db = e.target.result;
+            console.log("DB Connected Successfully");
+            loadHeroScatter();
+            loadProfile();
+            loadTexts();
+        };
+        request.onerror = (e) => {
+            console.error("DB Error:", e);
+        };
+
+        function resetDB() {
+            if(confirm("DANGER: DELETE ALL DATA? This cannot be undone.")) { 
+                indexedDB.deleteDatabase(DB_NAME).onsuccess = () => location.reload(); 
+            }
+        }
+
+        // ========================
+        // 4. ADMIN & CONTENT
+        // ========================
+        function toggleAdmin() {
+            isAdmin = !isAdmin;
+            document.querySelector('.admin-btn').classList.toggle('active');
+            document.body.classList.toggle('is-admin');
+            
+            document.querySelectorAll('.editable').forEach(el => {
+                el.contentEditable = isAdmin;
+                el.onblur = function() {
+                    if(isAdmin) {
+                        if(el.id.startsWith('dt-')) updateProjectMainDesc();
+                        else saveText(el.id, el.innerHTML); 
+                    }
+                };
+                if(el.tagName === 'A') {
+                    el.onclick = function(e) {
+                        if(isAdmin) {
+                            e.preventDefault();
+                            const newUrl = prompt("Edit Link URL:", el.getAttribute('data-link'));
+                            if(newUrl) { el.setAttribute('data-link', newUrl); el.href = newUrl; saveText(el.id + '_link', newUrl); }
+                        }
+                    }
+                }
+            });
+
+            if(document.getElementById('gallery-layer').classList.contains('active')) {
+                document.getElementById('admin-bar').style.display = isAdmin ? 'flex' : 'none';
+            }
+        }
+
+        function saveText(id, content) {
+            if(!db) return;
+            const tx = db.transaction('settings', 'readwrite');
+            tx.objectStore('settings').put({ id: id, content: content });
+        }
+        function loadTexts() {
+            if(!db) return;
+            const ids = ['about-intro', 'about-desc', 'ct-email', 'ct-ig', 'ct-be', 'ct-in', 'ct-status', 'ct-services', 'ct-tools'];
+            const tx = db.transaction('settings', 'readonly');
+            ids.forEach(id => {
+                tx.objectStore('settings').get(id).onsuccess = (e) => {
+                    if(e.target.result) document.getElementById(id).innerHTML = e.target.result.content;
+                };
+            });
+        }
+
+        // ========================
+        // 5. PROFILE IMAGE
+        // ========================
+        function triggerProfileUpload() { if(isAdmin) document.getElementById('profile-upload-input').click(); }
+        document.getElementById('profile-upload-input').onchange = function() {
+            if(this.files[0]) {
+                const tx = db.transaction('settings', 'readwrite');
+                tx.objectStore('settings').put({ id: 'profile_pic', blob: this.files[0] });
+                tx.oncomplete = loadProfile;
+            }
+        };
+        function loadProfile() {
+            if(!db) return;
+            const tx = db.transaction('settings', 'readonly');
+            tx.objectStore('settings').get('profile_pic').onsuccess = (e) => {
+                const img = document.getElementById('my-profile-pic');
+                if(e.target.result && e.target.result.blob) {
+                    const url = URL.createObjectURL(e.target.result.blob);
+                    img.src = url;
+                    img.onload = () => { /* ensure loaded */ };
+                } else {
+                    img.src = 'https://via.placeholder.com/400x300?text=UPLOAD+ME';
+                }
+            }
+        }
+
+        // ========================
+        // 6. GALLERY & PROJECT DATA
+        // ========================
+        function openGallery(cat) {
+            currentCat = cat;
+            document.getElementById('gallery-layer').classList.add('active');
+            document.getElementById('gv-title').innerText = cat;
+            if(isAdmin) document.getElementById('admin-bar').style.display = 'flex';
+            renderGallery(cat);
+        }
+        function closeGallery() {
+            document.getElementById('gallery-layer').classList.remove('active');
+            document.getElementById('admin-bar').style.display = 'none';
+        }
+        function renderGallery(cat) {
+            const grid = document.getElementById('gv-grid'); grid.innerHTML = '';
+            const tx = db.transaction('projects', 'readonly');
+            tx.objectStore('projects').getAll().onsuccess = (e) => {
+                const filtered = e.target.result.filter(p => p.category === cat);
+                if(filtered.length === 0) { grid.innerHTML = `<div style="grid-column:1/-1; color:#999; font-family:var(--font-mono);">NO PROJECTS YET</div>`; return; }
+                filtered.forEach(p => {
+                    const card = document.createElement('div'); card.className = 'project-card'; card.onclick = () => openDetail(p.id);
+                    const delBtn = document.createElement('div'); delBtn.className = 'del-badge'; delBtn.innerText = 'DEL'; delBtn.onclick = (e) => { e.stopPropagation(); deleteProject(p.id); };
+                    const mediaDiv = document.createElement('div'); mediaDiv.className = 'project-media'; mediaDiv.appendChild(delBtn);
+                    
+                    let content = '';
+                    if(cat === 'graphic') content = (p.files.length > 0) ? `<img src="${URL.createObjectURL(p.files[0])}">` : '';
+                    else if(cat === 'motion') content = (p.files.length > 0) ? `<video src="${URL.createObjectURL(p.files[0])}" muted onmouseover="this.play()" onmouseout="this.pause()"></video>` : '';
+                    else if(cat === '3d') content = (p.cover) ? `<img src="${URL.createObjectURL(p.cover)}">` : '';
+                    
+                    mediaDiv.innerHTML += content;
+                    const titleDiv = document.createElement('div'); titleDiv.className = 'project-title-display';
+                    titleDiv.innerHTML = `<span>${p.title}</span> <span>→</span>`;
+                    card.appendChild(mediaDiv); card.appendChild(titleDiv); grid.appendChild(card);
+                });
+                gsap.fromTo('.project-card', 
+                    { y: 50, opacity: 0 }, 
+                    { y: 0, opacity: 1, stagger: 0.1, duration: 0.5, ease: "power2.out" }
+                );
+            };
+        }
+
+        function deleteProject(id) {
+            if(confirm("DELETE PROJECT?")) {
+                const tx = db.transaction('projects', 'readwrite');
+                tx.objectStore('projects').delete(id).onsuccess = () => { renderGallery(currentCat); loadHeroScatter(); };
+            }
+        }
+
+        // ========================
+        // 7. DETAIL VIEW
+        // ========================
+        function openDetail(id) {
+            currentProjectId = id;
+            if(visualRaf) cancelAnimationFrame(visualRaf);
+            const stage = document.getElementById('visual-stage'); stage.innerHTML = ''; 
+            
+            const tx = db.transaction('projects', 'readwrite');
+            tx.objectStore('projects').get(id).onsuccess = (e) => {
+                const p = e.target.result; if(!p) return;
+                
+                document.getElementById('detail-layer').classList.add('active');
+                document.getElementById('dt-title').innerText = p.title;
+                document.getElementById('dt-desc').innerHTML = p.desc || "";
+
+                const blockContainer = document.getElementById('dt-blocks-container'); blockContainer.innerHTML = '';
+                if(p.blocks) {
+                    p.blocks.forEach((blk, idx) => {
+                        const div = document.createElement('div'); div.className = 'detail-block';
+                        const del = document.createElement('div'); del.className = 'block-del'; del.innerText = 'DELETE BLOCK'; del.onclick = () => deleteBlock(idx); div.appendChild(del);
+                        if(blk.type === 'text') {
+                            const txt = document.createElement('div'); 
+                            txt.className = 'db-text editable'; 
+                            txt.innerHTML = blk.content;
+                            txt.contentEditable = isAdmin; 
+                            txt.onblur = function() { if(isAdmin) updateBlockText(idx, this.innerHTML); }; 
+                            div.appendChild(txt);
+                        } else if(blk.type === 'gallery') {
+                            const grid = document.createElement('div'); grid.className = 'db-grid';
+                            blk.files.forEach(f => {
+                                const img = document.createElement('img'); img.src = URL.createObjectURL(f);
+                                img.onclick = () => openLightbox(img.src); grid.appendChild(img);
+                            }); div.appendChild(grid);
+                        }
+                        blockContainer.appendChild(div);
+                    });
+                }
+                
+                if(p.category === 'graphic' && p.files.length > 0) {
+                    initCardDeck(stage, p.files);
+                } else if(p.category === 'motion' && p.files.length > 0) {
+                    const vid = document.createElement('video'); vid.src = URL.createObjectURL(p.files[0]);
+                    vid.controls = true; vid.autoplay = true; 
+                    vid.style.width="100%"; vid.style.height="100%"; vid.style.objectFit="contain"; 
+                    stage.appendChild(vid);
+                } else if(p.category === '3d') {
+                    const canvasBox = document.createElement('div'); canvasBox.className = 'three-canvas';
+                    canvasBox.innerHTML = '<div class="loader-text">LOADING 3D MODEL...</div>';
+                    stage.appendChild(canvasBox);
+                    // Slight delay to allow DOM to settle
+                    setTimeout(() => init3D(canvasBox, p.model, p.modelName), 200);
+                }
+            };
+        }
+
+        function closeDetail() {
+            document.getElementById('detail-layer').classList.remove('active');
+            if(visualRaf) cancelAnimationFrame(visualRaf);
+            currentProjectId = null;
+        }
+
+        function addTextBlock() { if(currentProjectId) updateProjectBlocks({ type: 'text', content: 'New text description...' }); }
+        document.getElementById('dt-add-block-files').onchange = function() {
+            if(this.files.length > 0 && currentProjectId) updateProjectBlocks({ type: 'gallery', files: Array.from(this.files) });
+            this.value = ''; 
+        };
+        function updateProjectBlocks(newBlock) {
+            const tx = db.transaction('projects', 'readwrite');
+            tx.objectStore('projects').get(currentProjectId).onsuccess = (e) => {
+                const p = e.target.result;
+                if(!p.blocks) p.blocks = [];
+                p.blocks.push(newBlock);
+                db.transaction('projects', 'readwrite').objectStore('projects').put(p).onsuccess = () => openDetail(currentProjectId); 
+            };
+        }
+        function deleteBlock(index) {
+            if(confirm("Remove block?")) {
+                const tx = db.transaction('projects', 'readwrite');
+                tx.objectStore('projects').get(currentProjectId).onsuccess = (e) => {
+                    const p = e.target.result;
+                    p.blocks.splice(index, 1);
+                    db.transaction('projects', 'readwrite').objectStore('projects').put(p).onsuccess = () => openDetail(currentProjectId);
+                };
+            }
+        }
+        function updateBlockText(index, newText) {
+            const tx = db.transaction('projects', 'readwrite');
+            tx.objectStore('projects').get(currentProjectId).onsuccess = (e) => {
+                const p = e.target.result;
+                if(p.blocks) { p.blocks[index].content = newText; db.transaction('projects', 'readwrite').objectStore('projects').put(p); }
+            };
+        }
+        function updateProjectMainDesc() {
+            if(!currentProjectId) return;
+            const val = document.getElementById('dt-desc').innerHTML;
+            const tx = db.transaction('projects', 'readwrite');
+            tx.objectStore('projects').get(currentProjectId).onsuccess = (e) => {
+                const p = e.target.result; p.desc = val; db.transaction('projects', 'readwrite').objectStore('projects').put(p);
+            };
+        }
+
+        // ========================
+        // 8. CARD DECK
+        // ========================
+        function initCardDeck(container, files) {
+            container.innerHTML = `<div class="card-deck-stage" id="deck-stage"></div>`;
+            const stage = container.querySelector('#deck-stage');
+            
+            files.forEach((f, i) => {
+                const card = document.createElement('div');
+                card.className = 'card-item';
+                const url = URL.createObjectURL(f);
+                card.innerHTML = `<img src="${url}">`;
+                card.onclick = () => {
+                    if(Math.abs(progress - i) < 0.2) openLightbox(url);
+                    else targetProgress = i;
+                };
+                stage.appendChild(card);
+            });
+
+            const cards = Array.from(stage.children);
+            let progress = 0;
+            let targetProgress = 0;
+            let isDown = false;
+            let startX = 0;
+            let startP = 0;
+
+            stage.addEventListener('mousedown', e => { isDown=true; startX=e.pageX; startP=targetProgress; stage.style.cursor='grabbing'; });
+            window.addEventListener('mouseup', () => { isDown=false; stage.style.cursor='grab'; targetProgress = Math.round(targetProgress); });
+            window.addEventListener('mousemove', e => {
+                if(!isDown) return;
+                const dx = (e.pageX - startX) / window.innerWidth * 2.5; 
+                targetProgress = startP - dx;
+            });
+            container.addEventListener('wheel', e => {
+                targetProgress += e.deltaY * 0.002;
+                e.preventDefault();
+            }, {passive:false});
+
+            function loop() {
+                if(targetProgress < 0) targetProgress = 0;
+                if(targetProgress > cards.length-1) targetProgress = cards.length-1;
+                progress += (targetProgress - progress) * 0.1;
+
+                cards.forEach((card, i) => {
+                    const diff = i - progress;
+                    const x = diff * 500;
+                    const z = -Math.abs(diff) * 300;
+                    const rotateY = diff * -25;
+                    const scale = 1 - Math.abs(diff) * 0.15;
+                    card.style.transform = `translateX(${x}px) translateZ(${z}px) rotateY(${rotateY}deg) scale(${Math.max(0, scale)})`;
+                    card.style.zIndex = 100 - Math.round(Math.abs(diff) * 10);
+                    card.style.opacity = Math.max(0, 1 - Math.abs(diff) * 0.5);
+                });
+                visualRaf = requestAnimationFrame(loop);
+            }
+            loop();
+        }
+
+        // ========================
+        // 9. 3D VIEWER (ROBUST FIX)
+        // ========================
+        function init3D(cont, blob, name) {
+            if(!blob) return;
+            
+            // Keep loader until success
+            let w = cont.clientWidth, h = cont.clientHeight;
+            if(w === 0 || h === 0) { 
+                requestAnimationFrame(()=>init3D(cont, blob, name)); 
+                return; 
+            }
+
+            const scene = new THREE.Scene(); 
+            scene.background = new THREE.Color(0xf4f4f4); 
+            
+            // Using a larger far plane for big models
+            const cam = new THREE.PerspectiveCamera(45, w/h, 0.01, 10000);
+            
+            const ren = new THREE.WebGLRenderer({antialias:true, alpha: true});
+            ren.setSize(w,h);
+            ren.shadowMap.enabled = true;
+            ren.shadowMap.type = THREE.PCFSoftShadowMap;
+            ren.outputEncoding = THREE.sRGBEncoding; // Correct color space
+            
+            // Clear loader and append canvas
+            cont.innerHTML = '';
+            cont.appendChild(ren.domElement);
+            
+            const controls = new THREE.OrbitControls(cam, ren.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+
+            // --- FOOLPROOF LIGHTING ---
+            const ambient = new THREE.AmbientLight(0xffffff, 0.6); 
+            scene.add(ambient);
+            
+            // Hemisphere light ensures nothing is ever pitch black
+            const hemiLight = new THREE.HemisphereLight(0xffffff, 0x444444, 1.0);
+            hemiLight.position.set(0, 20, 0);
+            scene.add(hemiLight);
+            
+            const dirLight = new THREE.DirectionalLight(0xffffff, 1.2); 
+            dirLight.position.set(5, 10, 7);
+            dirLight.castShadow = true;
+            scene.add(dirLight);
+
+            const url = URL.createObjectURL(blob);
+            const isObj = name && name.toLowerCase().endsWith('obj');
+            const loader = isObj ? new THREE.OBJLoader() : new THREE.GLTFLoader();
+
+            loader.load(url, (data) => {
+                const model = isObj ? data : data.scene;
+                
+                // --- MATERIAL & GEOMETRY FIXES ---
+                model.traverse((child) => {
+                    if (child.isMesh) {
+                        child.castShadow = true;
+                        child.receiveShadow = true;
+                        // Force DoubleSide rendering in case normals are inverted
+                        if(child.material) child.material.side = THREE.DoubleSide;
+                    }
+                });
+
+                // --- CENTERING & SCALING ---
+                const box = new THREE.Box3().setFromObject(model);
+                const size = box.getSize(new THREE.Vector3());
+                const center = box.getCenter(new THREE.Vector3());
+                
+                // Reset position to center
+                model.position.x += (model.position.x - center.x);
+                model.position.y += (model.position.y - center.y);
+                model.position.z += (model.position.z - center.z);
+                
+                scene.add(model);
+                
+                // Smart Camera Positioning
+                const maxDim = Math.max(size.x, size.y, size.z);
+                const fov = cam.fov * (Math.PI / 180);
+                let cameraZ = Math.abs(maxDim / 2 * Math.tan(fov * 2));
+                
+                cameraZ *= 2.0; // Zoom out multiplier
+                cam.position.set(cameraZ * 0.5, cameraZ * 0.5, cameraZ);
+                
+                controls.target.set(0,0,0);
+                cam.lookAt(0,0,0);
+                controls.update();
+                
+            }, undefined, (err) => {
+                console.error("3D Loading Error:", err);
+                cont.innerHTML = `<div style="display:flex;justify-content:center;align-items:center;height:100%;color:red;font-family:monospace;">ERROR LOADING MODEL.<br>TRY USING .GLB FORMAT.</div>`;
+            });
+
+            function animate() {
+                if(!cont.isConnected) return; 
+                requestAnimationFrame(animate);
+                controls.update();
+                ren.render(scene, cam);
+            }
+            animate();
+
+            const resizeObs = new ResizeObserver(() => {
+                w = cont.clientWidth; h = cont.clientHeight;
+                if(w && h) { 
+                    cam.aspect = w/h; 
+                    cam.updateProjectionMatrix(); 
+                    ren.setSize(w,h); 
+                }
+            });
+            resizeObs.observe(cont);
+        }
+
+        // ========================
+        // 10. UPLOAD & SCATTER (UPDATED LOGIC)
+        // ========================
+        function openUploadModal() {
+            if(!currentCat) return alert("Select Category First");
+            document.getElementById('dynamic-inputs').innerHTML = getInputs(currentCat);
+            document.getElementById('upload-modal').classList.add('active');
+        }
+        function closeModal() { document.getElementById('upload-modal').classList.remove('active'); }
+        function getInputs(cat) {
+            if(cat==='graphic') return `<div class="form-row"><label>IMAGES</label><input type="file" id="u-files" multiple accept="image/*"></div>`;
+            if(cat==='motion') return `<div class="form-row"><label>VIDEO</label><input type="file" id="u-main" accept="video/*"></div>`;
+            if(cat==='3d') return `<div class="form-row"><label>COVER</label><input type="file" id="u-cover" accept="image/*"></div><div class="form-row"><label>MODEL (.GLB - Single File Binary)</label><input type="file" id="u-model" accept=".glb,.gltf,.obj"></div>`;
+        }
+        function submitUpload() {
+            if(!db) return alert("Database not ready.");
+            
+            const entry = { id: Date.now(), category: currentCat, title: document.getElementById('inp-title').value || "UNTITLED", desc: document.getElementById('inp-desc').value || "", files: [], cover: null, model: null, modelName: '', blocks: [] };
+            try {
+                if(currentCat === 'graphic') {
+                    const els = document.getElementById('u-files'); if(!els.files.length) throw new Error("Select images.");
+                    entry.files = Array.from(els.files);
+                } else if(currentCat === 'motion') {
+                    const vid = document.getElementById('u-main'); if(!vid.files.length) throw new Error("Select video.");
+                    entry.files = [vid.files[0]];
+                } else if(currentCat === '3d') {
+                    const cov = document.getElementById('u-cover'); if(!cov.files.length) throw new Error("Select cover.");
+                    entry.cover = cov.files[0];
+                    const mod = document.getElementById('u-model'); if(mod.files.length) { entry.model = mod.files[0]; entry.modelName = mod.files[0].name; }
+                }
+                
+                const tx = db.transaction(['projects'], 'readwrite');
+                tx.objectStore('projects').add(entry).onsuccess = () => { 
+                    closeModal(); 
+                    renderGallery(currentCat); 
+                    loadHeroScatter(); 
+                    alert("Published successfully!"); 
+                };
+                tx.onerror = (e) => {
+                    alert("Upload Failed: " + e.target.error);
+                }
+            } catch(e) { alert(e.message); }
+        }
+
+        function openLightbox(src) { document.getElementById('lb-img').src = src; document.getElementById('lightbox').classList.add('active'); }
+        function closeLightbox() { document.getElementById('lightbox').classList.remove('active'); }
+
+        // --- UPDATED SCATTER LOGIC (Sticker Style) ---
+        function loadHeroScatter() {
+            if(!db) return;
+            const div = document.getElementById('scatter-container'); div.innerHTML='';
+            const tx = db.transaction('projects','readonly');
+            tx.objectStore('projects').getAll().onsuccess = (e) => {
+                const all = e.target.result.sort(()=>0.5-Math.random()).slice(0,12);
+                all.forEach(p => {
+                    let src = '';
+                    if(p.category==='graphic' && p.files.length) src = URL.createObjectURL(p.files[0]);
+                    if(p.category==='3d' && p.cover) src = URL.createObjectURL(p.cover);
+                    if(src) {
+                        const el = document.createElement('div'); el.className = 'scatter-item';
+                        
+                        // Static Placement Logic (Simulating "Stickers")
+                        const randX = Math.random() * 80 + 10;
+                        const randY = Math.random() * 80 + 10;
+                        const randRot = (Math.random() - 0.5) * 40;
+
+                        el.style.left = randX + '%';
+                        el.style.top = randY + '%';
+                        el.style.transform = `translate(-50%, -50%) rotate(${randRot}deg)`;
+                        
+                        el.innerHTML = `<img src="${src}">`;
+                        div.appendChild(el);
+                        
+                        // --- DRAG LOGIC (Adjusted for sticker feel) ---
+                        let isDown = false;
+                        let hasMoved = false;
+                        let startX, startY, initialLeft, initialTop;
+
+                        el.addEventListener('mousedown', (e) => {
+                            isDown = true;
+                            hasMoved = false;
+                            startX = e.clientX;
+                            startY = e.clientY;
+                            initialLeft = el.offsetLeft;
+                            initialTop = el.offsetTop;
+                            
+                            el.style.zIndex = 1000;
+                            // Temporarily remove rotate for easier dragging alignment
+                            el.style.transform = `translate(-50%, -50%) scale(1.05)`;
+                        });
+
+                        window.addEventListener('mousemove', (e) => {
+                            if(!isDown) return;
+                            const dx = e.clientX - startX;
+                            const dy = e.clientY - startY;
+                            if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+                                hasMoved = true;
+                                el.style.left = (initialLeft + dx) + 'px';
+                                el.style.top = (initialTop + dy) + 'px';
+                            }
+                        });
+
+                        window.addEventListener('mouseup', () => {
+                            if(isDown) { 
+                                isDown = false; 
+                                el.style.zIndex = '';
+                                // Restore rotation visually after drag
+                                el.style.transform = `translate(-50%, -50%) rotate(${randRot}deg)`;
+                            }
+                        });
+
+                        el.addEventListener('click', () => { 
+                            if(!hasMoved) openDetail(p.id); 
+                        });
+                    }
+                });
+            };
+        }
+    </script>
+</body>
+</html>
